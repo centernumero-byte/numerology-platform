@@ -6607,6 +6607,7 @@ const BOT_NAMES = { numerocentr_bot: "@numerocentr_bot — Матрица (3 к�
 const BOT_STAGES = [
   { key: "new",      label: "Зашли (только «Старт»)", icon: "👋", color: "#b9a9d6" },
   { key: "more",     label: "Смотрели подробнее",     icon: "📖", color: "#d6a9e8" },
+  { key: "trial",    label: "Пробная версия отправлена", icon: "🔍", color: "#a9d6e8" },
   { key: "req",      label: "Смотрят реквизиты",      icon: "💳", color: "#f0c36a" },
   { key: "check",    label: "Чек на проверке",        icon: "🧾", color: "#ffb36b" },
   { key: "paid",     label: "Оплачено, регистрируются", icon: "✅", color: "#8fd0ff" },
@@ -6619,8 +6620,17 @@ function botStageOf(r) {
   if (r.paid) return "paid";
   if (r.state === "receipt_sent") return "check";
   if (r.state === "await_receipt") return "req";
-  if (window._bot.more.has((r.bot || "numerocentr_bot") + ":" + r.chat_id)) return "more";
+  if (r.trial_at) return "trial";
+  if (r.more_at || window._bot.more.has((r.bot || "numerocentr_bot") + ":" + r.chat_id)) return "more";
   return "new";
+}
+// кто: клиент нажал сам или бот отправил сам через 15 минут
+function botAutoNote(r) {
+  const who = function (auto) { return auto ? "🤖 бот отправил сам" : "👆 нажал(а) сам(а)"; };
+  const lines = [];
+  if (r.more_at) lines.push("📖 Подробнее: " + who(r.more_auto) + " · " + botFmt(r.more_at, true));
+  if (r.trial_at) lines.push("🔍 Пробная версия: " + who(r.trial_auto) + " · " + botFmt(r.trial_at, true));
+  return lines.length ? '<div style="font-size:12px;color:#c9bfa8;margin-top:6px;line-height:1.5;">' + lines.join("<br>") + "</div>" : "";
 }
 function botFmt(iso, withTime) {
   if (!iso) return "—";
@@ -6664,7 +6674,7 @@ async function renderBotReport() {
   box.className = "";
   box.innerHTML = `<div class="table-card"><div class="table-title">🤖 Telegram-бот</div><div style="color:#a9a0b5;">Загрузка…</div></div>`;
   const { data, error } = await supabaseClient.from("bot_users")
-    .select("chat_id, bot, first_name, username, phone, email, state, paid, created_at, paid_confirmed_at, granted_at, receipt_path, receipt_at, last_seen_at")
+    .select("chat_id, bot, first_name, username, phone, email, state, paid, created_at, paid_confirmed_at, granted_at, receipt_path, receipt_at, last_seen_at, more_at, more_auto, trial_at, trial_auto")
     .order("created_at", { ascending: false }).limit(5000);
   if (error) {
     box.innerHTML = `<div class="table-card"><div class="table-title">🤖 Telegram-бот</div><div class="empty-table">Не удалось загрузить данные: ${escapeHtml(error.message)}</div></div>`;
@@ -6778,7 +6788,7 @@ function botDraw() {
           <td data-l="Клиент"><span>${name}${nick}</span></td>
           <td data-l="Телефон" style="white-space:nowrap;"><span>${phone}</span></td>
           <td data-l="Email"><span>${escapeHtml(r.email || "—")}</span></td>
-          <td data-l="Этап"><span class="bot-badge" style="color:${st.color}">${st.icon} ${st.label}</span></td>
+          <td data-l="Этап"><span><span class="bot-badge" style="color:${st.color}">${st.icon} ${st.label}</span>${botAutoNote(r)}</span></td>
           <td data-l="Оплата подтверждена" style="white-space:nowrap;"><span>${botFmt(r.paid_confirmed_at, true)}</span></td>
           <td data-l="Доступ открыт" style="white-space:nowrap;"><span>${botFmt(r.granted_at, true)}</span></td>
           <td data-l="Чек">${r.receipt_path ? `<span><button class="bot-chip" style="border:1px solid rgba(225,180,52,.55);border-radius:999px;padding:5px 11px;background:rgba(255,255,255,.04);color:#f6d66c;cursor:pointer;font-size:13px;white-space:nowrap;" onclick="botOpenReceipt('${escapeHtml(r.receipt_path)}')">🧾 Открыть</button><br><span style="font-size:12px;color:#a9a0b5;">${botFmt(r.receipt_at, true)}</span></span>` : `<span style="color:#8a8098;">—</span>`}</td>
