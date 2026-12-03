@@ -517,6 +517,7 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="adult-matrix-engine.js?v=20261029"></script>
 <script src="forecast-data.js"></script>
 <script src="child-matrix-engine.js?v=20261029"></script>
+<script src="gender-texts.js?v=20261203"></script>
 <script src="compat-engine.js"></script>
 <script src="pyth-book.js?v=20261107"></script>
 <script src="pyth-engine.js?v=20261105"></script>
@@ -974,6 +975,14 @@ async function openCalculator(type) {
         <label>Имя</label>
         <input id="name" type="text" style="display:block;width:100%;padding:13px;margin:8px 0 20px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
 
+        ${type === "adult" || type === "child" ? `
+        <label>Пол</label>
+        <select id="calcGender" style="display:block;width:100%;padding:13px;margin:8px 0 20px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+          ${type === "adult"
+            ? `<option value="f" selected style="background:#2a1b40;color:#fff;">Женщина</option><option value="m" style="background:#2a1b40;color:#fff;">Мужчина</option>`
+            : `<option value="g" selected style="background:#2a1b40;color:#fff;">Девочка</option><option value="b" style="background:#2a1b40;color:#fff;">Мальчик</option>`}
+        </select>` : ""}
+
         <label>Дата рождения</label>
         <input id="birthDate" type="text" placeholder="ДД.ММ.ГГГГ" maxlength="10" inputmode="numeric" oninput="formatBirthDate(this)"
           style="display:block;width:100%;padding:13px;margin:8px 0 5px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
@@ -1249,13 +1258,19 @@ function calculate(type) {
   if (calcBox) calcBox.style.maxWidth = type === "moonsun" ? "1100px" : type === "chakra" ? "1000px" : type === "adult" ? "900px" : "650px";
 
   if (type === "adult" && window.AdultMatrixEngine) {
+    const gender = document.getElementById("calcGender")?.value === "m" ? "m" : "f";
+    window.NP_GENDER = window.NP_GENDER || {};
+    window.NP_GENDER.adult = gender;
     renderAdultMatrixResult(name, birthDate, result);
-    saveCalculationHistory({ direction: "adult", title: "Взрослая матрица - " + name + " - " + birthDate, personName: name, birthDate });
+    saveCalculationHistory({ direction: "adult", title: "Взрослая матрица - " + name + " - " + birthDate, personName: name, birthDate, alphabet: gender });
     return;
   }
   if (type === "child" && window.ChildMatrixEngine) {
+    const gender = document.getElementById("calcGender")?.value === "b" ? "b" : "g";
+    window.NP_GENDER = window.NP_GENDER || {};
+    window.NP_GENDER.child = gender;
     renderChildMatrixResult(name, birthDate, result);
-    saveCalculationHistory({ direction: "child", title: "Детская матрица - " + name + " - " + birthDate, personName: name, birthDate });
+    saveCalculationHistory({ direction: "child", title: "Детская матрица - " + name + " - " + birthDate, personName: name, birthDate, alphabet: gender });
     return;
   }
   if (type === "vedic" && window.VedicEngine) {
@@ -5256,6 +5271,7 @@ async function reopenCalculation(r) {
     } else {
       set("name", r.person_name);
       set("birthDate", r.birth_date);
+      if ((r.direction === "adult" && (r.alphabet === "f" || r.alphabet === "m")) || (r.direction === "child" && (r.alphabet === "g" || r.alphabet === "b"))) set("calcGender", r.alphabet);
       calculate(r.direction);
     }
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -7119,6 +7135,7 @@ function runTrialMatrix() {
   const [day, month, year] = birthDate.split(".").map(Number);
 
   let res, diagram;
+  if (window.NP_GENDER) window.NP_GENDER.adult = "f";
   try {
     res = window.AdultMatrixEngine.getFullResult(day, month, year, name);
     diagram = buildDiagramSvgMarkup(window.AdultMatrixEngine, "Диаграмма", 0, "large", false, false, true);
