@@ -5677,6 +5677,13 @@ async function loadAdminUsers() {
   // Неподтверждённая почта: админ видит всех и может подтвердить, учитель видит только предупреждение по своим ученикам
   let unconfirmed = new Set();
   try { const uc = await supabaseClient.rpc("admin_unconfirmed_ids"); unconfirmed = new Set((uc.data || []).map(x => typeof x === "string" ? x : Object.values(x)[0])); } catch (e) {}
+  // Неподтверждённые — всегда наверху (новые первыми), остальные по алфавиту как раньше
+  users.sort(function (a, b) {
+    const ua = unconfirmed.has(a.id) ? 1 : 0, ub = unconfirmed.has(b.id) ? 1 : 0;
+    if (ua !== ub) return ub - ua;
+    if (ua) return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    return 0;
+  });
   const nameOf = (u) => [u.last_name, u.first_name, u.middle_name].filter(Boolean).join(" ") || u.email || "Пользователь";
 
   // Проверяем реальный статус доступа (истёк / активен / вообще не выдавался) для каждого пользователя одним запросом.
