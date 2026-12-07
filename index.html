@@ -535,6 +535,7 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="karmic-engine.js?v=20261029"></script>
 <script src="biorhythm-engine.js"></script>
 <script src="usin-engine.js?v=20261123"></script>
+<script src="digital-psych-engine.js?v=20261207"></script>
 <script src="chakra-data.js?v=20261104"></script>
 <script src="chakra-engine.js?v=20261104"></script>
 <script src="chakra-compat-data.js?v=20261106"></script>
@@ -611,6 +612,7 @@ const DIRECTIONS = [
   { key: "chakra",        icon: "🪷",  title: "Чакроанализ" },
   { key: "chakra_compat", icon: "💞",  title: "Совместимость<br>по чакроанализу" },
   { key: "pyth_compat",   icon: "🔢",  title: "Совместимость<br>по Пифагору" },
+  { key: "digital_psych", icon: "🧠",  title: "Цифровая<br>психология" },
   { key: "vedic_astro",   icon: "🪐",  title: "Ведическая<br>астрология" },
   { key: "ki_star",       icon: "✨",  title: "Звезда Ки" },
   { key: "loshu",         icon: "🔳",  title: "Лошу" },
@@ -1051,7 +1053,12 @@ async function openCalculator(type) {
         <div style="color:#c9bfa8;font-size:13px;margin:2px 0 4px;line-height:1.4;">Если время известно, расчёт покажет орган, который от рождения особенно силён, и орган, который особенно уязвим. Если не знаете — оставьте поле пустым.</div>
         <div id="usinTimeError" style="color:#ff9b9b;min-height:22px;margin-bottom:10px;"></div>` : ""}
 
-        ${type === "karmic" ? `
+        ${type === "digital_psych" ? `
+        <label>Год для расчёта личного года</label>
+        <input id="dpYear" type="text" value="${new Date().getFullYear()}" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)"
+          style="display:block;width:100%;padding:13px;margin:8px 0 5px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+        <div id="dpYearError" style="color:#ff9b9b;min-height:22px;margin-bottom:10px;"></div>` : ""}
+        ${type === "karmic" || type === "digital_psych" ? `
         <label>Алфавит имени</label>
         <select id="nameAlphabet" style="display:block;width:100%;padding:13px;margin:8px 0 6px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
           <option value="russian" selected style="background:#2a1b40;color:#fff;">Русский</option>
@@ -1300,6 +1307,12 @@ function calculate(type) {
   if (type === "usin" && window.UsinEngine) {
     if (renderUsinResult(name, birthDate, result, window._usinTime)) {
       saveCalculationHistory({ direction: "usin", title: "У-Син - " + name + " - " + birthDate + (window._usinTime ? " " + window._usinTime : ""), personName: name, birthDate });
+    }
+    return;
+  }
+  if (type === "digital_psych" && window.DigitalPsychEngine) {
+    if (renderDigitalPsychResult(name, birthDate, result)) {
+      saveCalculationHistory({ direction: "digital_psych", title: "Цифровая психология - " + name + " - " + birthDate, personName: name, birthDate, alphabet: document.getElementById("nameAlphabet")?.value || "russian" });
     }
     return;
   }
@@ -3808,6 +3821,30 @@ function renderPrognostikaResult(name, birthDate, targetYear, container) {
 /* ============================================================
    КАРМИЧЕСКАЯ НУМЕРОЛОГИЯ
    ============================================================ */
+function renderDigitalPsychResult(name, birthDate, container) {
+  const [day, month, year] = birthDate.split(".").map(Number);
+  const yEl = document.getElementById("dpYear");
+  const yErr = document.getElementById("dpYearError");
+  if (yErr) yErr.textContent = "";
+  const yRaw = yEl ? yEl.value.trim() : String(new Date().getFullYear());
+  if (!/^\d{4}$/.test(yRaw) || Number(yRaw) < 1900 || Number(yRaw) > 2100) {
+    if (yErr) yErr.textContent = "Введите год — 4 цифры, например " + new Date().getFullYear();
+    return false;
+  }
+  let res;
+  try {
+    checkKazakhAlphabet("nameAlphabet");
+    const alphabet = document.getElementById("nameAlphabet")?.value || "russian";
+    res = window.DigitalPsychEngine.getFullResult(day, month, year, name, alphabet, Number(yRaw));
+  } catch (error) {
+    console.error("Ошибка расчёта цифровой психологии:", error);
+    container.innerHTML = `<div style="color:#ff9d9d;padding:16px;">Не удалось выполнить расчёт: ${escapeHtml(error.message || String(error))}</div>`;
+    return false;
+  }
+  renderEditableResult(res.blocks, container, "Цифровая психология - " + name, birthDate, "digital_psych");
+  return true;
+}
+
 function renderKarmicResult(name, birthDate, container) {
   const [day, month, year] = birthDate.split(".").map(Number);
   let res;
@@ -4822,7 +4859,7 @@ async function saveLibraryLink(id) {
    МОИ РАСЧЁТЫ
    ============================================================ */
 
-const DIRECTION_ORDER = ["adult", "child", "compatibility", "vedic", "pythagoras", "moonsun", "lovecards", "prognostika", "codes", "karmic", "biorhythms", "usin", "chakra", "chakra_compat", "pyth_compat", "vedic_astro", "ki_star", "loshu", "personal_cycles", "human_design", "bazi", "western_astro", "lunar_day"];
+const DIRECTION_ORDER = ["adult", "child", "compatibility", "vedic", "pythagoras", "moonsun", "lovecards", "prognostika", "codes", "karmic", "biorhythms", "usin", "chakra", "chakra_compat", "pyth_compat", "digital_psych", "vedic_astro", "ki_star", "loshu", "personal_cycles", "human_design", "bazi", "western_astro", "lunar_day"];
 
 function paginatedTableHtml(containerId, headerHtml, rowsHtmlArray, pageSize) {
   pageSize = pageSize || 15;
@@ -5275,6 +5312,7 @@ async function reopenCalculation(r) {
     } else {
       set("name", r.person_name);
       set("birthDate", r.birth_date);
+      if (r.direction === "digital_psych" && r.alphabet) set("nameAlphabet", r.alphabet);
       if ((r.direction === "adult" && (r.alphabet === "f" || r.alphabet === "m")) || (r.direction === "child" && (r.alphabet === "g" || r.alphabet === "b"))) set("calcGender", r.alphabet);
       calculate(r.direction);
     }
