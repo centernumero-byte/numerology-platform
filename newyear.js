@@ -1,20 +1,26 @@
 /* ============================================================
    НОВОГОДНЕЕ ОФОРМЛЕНИЕ: снег, гирлянда, салют, поздравление
    Режим "admin" — видит только администратор (для проверки, в любые даты)
-   Режим "all"   — видят все, но только с 20 декабря по 10 января
+   Режим "all"   — видят все, в декабре и до 10 января включительно
    ============================================================ */
 (function () {
-  const MODE = "admin";
+  const MODE = "all";
   const script = document.currentScript;
   const LANG = (script && script.dataset.lang) || "ru";
+  // до 1 января — «С наступающим», с 1 по 10 января — «С Новым годом»
+  const AFTER = new Date().getMonth() === 0;
   const T = {
-    ru: { title: "С Новым годом!", text: "Пусть новый год принесёт ясность, гармонию и исполнение желаний. Спасибо, что вы с нами!", snowOff: "Выключить снег", snowOn: "Включить снег", close: "Закрыть" },
-    kz: { title: "Жаңа жылыңызбен!", text: "Жаңа жыл айқындық, үйлесім және тілектердің орындалуын әкелсін. Бізбен бірге болғаныңызға рахмет!", snowOff: "Қарды өшіру", snowOn: "Қарды қосу", close: "Жабу" }
+    ru: { title: AFTER ? "С НОВЫМ ГОДОМ!" : "С НАСТУПАЮЩИМ НОВЫМ ГОДОМ!", text: "Пусть новый год принесёт счастье, крепкое здоровье, любовь и благополучие, исполнение желаний и гармонию в душе. Спасибо за ваше доверие!", snowOff: "Выключить снег", snowOn: "Включить снег", close: "Закрыть" },
+    kz: { title: AFTER ? "ЖАҢА ЖЫЛЫҢЫЗБЕН!" : "КЕЛЕ ЖАТҚАН ЖАҢА ЖЫЛЫҢЫЗБЕН!", text: "Жаңа жыл сізге бақыт, мықты денсаулық, махаббат пен береке, тілектердің орындалуы мен жан үйлесімін әкелсін. Сенім артқаныңызға рахмет!", snowOff: "Қарды өшіру", snowOn: "Қарды қосу", close: "Жабу" }
   }[LANG] || null;
+  const KZ_TITLE = AFTER ? "ЖАҢА ЖЫЛЫҢЫЗБЕН!" : "КЕЛЕ ЖАТҚАН ЖАҢА ЖЫЛЫҢЫЗБЕН!";
+  const RU_TITLE = AFTER ? "С НОВЫМ ГОДОМ!" : "С НАСТУПАЮЩИМ НОВЫМ ГОДОМ!";
+  const KZ_TEXT = "Жаңа жыл сізге бақыт, мықты денсаулық, махаббат пен береке, тілектердің орындалуы мен жан үйлесімін әкелсін. Сенім артқаныңызға рахмет!";
+  const RU_TEXT = "Пусть новый год принесёт счастье, крепкое здоровье, любовь и благополучие, исполнение желаний и гармонию в душе. Спасибо за ваше доверие!";
 
   function inSeason(d) {
     const m = d.getMonth() + 1, day = d.getDate();
-    return (m === 12 && day >= 20) || (m === 1 && day <= 10);
+    return m === 12 || (m === 1 && day <= 10);
   }
   function allowed() {
     if (MODE === "admin") return window.currentUserRole === "admin";
@@ -39,14 +45,16 @@
 #nyFw { position: fixed; right: 14px; bottom: 90px; width: 200px; height: 240px; border-radius: 18px; z-index: 9992; background: rgba(8,12,30,.55); border: 1px solid rgba(255,215,130,.35); box-shadow: 0 10px 30px rgba(0,0,0,.35); overflow: hidden; backdrop-filter: blur(2px); }
 #nyFw canvas { width: 100%; height: 100%; display: block; }
 #nyFw .ny-x, #nyCard .ny-x { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-size: 16px; line-height: 22px; cursor: pointer; padding: 0; }
-#nyFw .ny-cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: #ffe3a3; font-family: "PT Serif", Georgia, serif; font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.6); pointer-events: none; }
-#nyCard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9995; width: 360px; max-width: calc(100vw - 32px); padding: 26px 22px 20px; border-radius: 20px; text-align: center; color: #fff6e0; background: linear-gradient(150deg, #1d2a5c, #0f1735); border: 1px solid rgba(255,215,130,.55); box-shadow: 0 20px 60px rgba(0,0,0,.55); animation: nyIn .5s ease; }
-#nyCard h3 { margin: 6px 0 8px; font-family: "PT Serif", Georgia, serif; font-weight: 500; font-size: 26px; color: #ffd98a; }
+#nyFw .ny-cap { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: #ffe3a3; font-family: "PT Serif", Georgia, serif; font-size: 13px; line-height: 1.25; padding: 0 8px; text-shadow: 0 1px 6px rgba(0,0,0,.6); pointer-events: none; }
+#nyCard { box-sizing: border-box; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9995; width: 400px; max-height: calc(100vh - 32px); overflow-y: auto; max-width: calc(100vw - 32px); padding: 26px 22px 20px; border-radius: 20px; text-align: center; color: #fff6e0; background: linear-gradient(150deg, #1d2a5c, #0f1735); border: 1px solid rgba(255,215,130,.55); box-shadow: 0 20px 60px rgba(0,0,0,.55); animation: nyIn .5s ease; }
+#nyCard h3 { margin: 6px 0 10px; font-family: "PT Serif", Georgia, serif; font-weight: 500; font-size: 23px; line-height: 1.25; letter-spacing: .5px; color: #ffd98a; }
 #nyCard p { margin: 0; line-height: 1.55; font-size: 15px; }
 #nyCard .ny-tree { font-size: 46px; }
+#nyCard .ny-sep { width: 60%; height: 1px; margin: 14px auto; background: rgba(255,215,130,.4); }
+#nyCard h3.ny-ru { font-size: 20px; }
 @keyframes nyIn { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 #nyToggle { position: fixed; left: 14px; bottom: 14px; z-index: 9992; border: 1px solid rgba(255,255,255,.3); background: rgba(8,12,30,.6); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
-@media (max-width: 600px) { #nyFw { width: 150px; height: 180px; bottom: 80px; } }`;
+@media (max-width: 600px) { #nyFw { width: 150px; height: 190px; bottom: 80px; } #nyCard { padding: 20px 16px 16px; } #nyCard h3 { font-size: 19px; } #nyCard p { font-size: 14px; } }`;
     document.head.appendChild(s);
   }
 
@@ -94,7 +102,7 @@
   function fireworks() {
     if (store.get("fw_off") === seasonKey) return;
     const box = document.createElement("div"); box.id = "nyFw";
-    box.innerHTML = `<canvas></canvas><button class="ny-x" title="${T.close}">×</button><div class="ny-cap">${T.title}</div>`;
+    box.innerHTML = `<canvas></canvas><button class="ny-x" title="${T.close}">×</button><div class="ny-cap">${KZ_TITLE}<br><span style="opacity:.85">${RU_TITLE}</span></div>`;
     document.body.appendChild(box);
     const cv = box.querySelector("canvas"), ctx = cv.getContext("2d");
     const size = () => { cv.width = box.clientWidth * 2; cv.height = box.clientHeight * 2; ctx.setTransform(2, 0, 0, 2, 0, 0); };
@@ -118,11 +126,12 @@
 
   /* ---------- поздравление (один раз за сезон) ---------- */
   function greeting() {
-    if (store.get("card_seen") === seasonKey) return;
+    const cardKey = seasonKey + (AFTER ? "-new" : "-pre");
+    if (store.get("card_seen") === cardKey) return;
     const c = document.createElement("div"); c.id = "nyCard";
-    c.innerHTML = `<button class="ny-x" title="${T.close}">×</button><div class="ny-tree">🎄</div><h3>${T.title}</h3><p>${T.text}</p>`;
+    c.innerHTML = `<button class="ny-x" title="${T.close}">×</button><div class="ny-tree">🎄</div><h3>${KZ_TITLE}</h3><p>${KZ_TEXT}</p><div class="ny-sep"></div><h3 class="ny-ru">${RU_TITLE}</h3><p>${RU_TEXT}</p>`;
     document.body.appendChild(c);
-    c.querySelector(".ny-x").onclick = () => { c.remove(); store.set("card_seen", seasonKey); };
+    c.querySelector(".ny-x").onclick = () => { c.remove(); store.set("card_seen", cardKey); };
   }
 
   /* ---------- кнопка снега ---------- */
