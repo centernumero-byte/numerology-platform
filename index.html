@@ -541,6 +541,7 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="chakra-compat-data.js?v=20261106"></script>
 <script src="chakra-compat.js?v=20261106"></script>
 <script src="human-design-engine.js?v=20261107"></script>
+<script src="new-calcs.js?v=20261210"></script>
 <script>
 
 /* ============================================================
@@ -624,7 +625,7 @@ const DIRECTIONS = [
 ];
 
 // Разделы, которые уже есть на платформе, но калькулятор ещё не готов
-const COMING_SOON_CALCULATORS = new Set(["vedic_astro", "ki_star", "loshu", "personal_cycles", "bazi", "western_astro", "lunar_day"]);
+const COMING_SOON_CALCULATORS = new Set(["vedic_astro", "bazi", "western_astro", "lunar_day"]);
 const DIRECTION_NAMES = Object.fromEntries(DIRECTIONS.map(d => [d.key, d.title.replace(/<br>/g, " ")]));
 const SECTION_LABELS = { manuals: "Методическое пособие", videos: "Видео", tests: "Тест" };
 const CONTENT_TYPES = [
@@ -864,6 +865,7 @@ async function openCalculator(type) {
   }
 
   if (type === "human_design") { openHumanDesignHome(); return; }
+  if (window.NewCalcs && window.NewCalcs.open(type)) return;
 
   if (type === "pythagoras" || type === "codes") {
     document.body.innerHTML = `
@@ -5302,6 +5304,8 @@ async function reopenCalculation(r) {
       set("pcName2", r.first_name);
       set("pcDate2", r.birth_date2);
       calculatePythCompat();
+    } else if (window.NewCalcs && window.NewCalcs.rerun(r)) {
+      // новые калькуляторы (Лошу, Личные циклы, Звезда Ки, астрология)
     } else if (r.direction === "human_design") {
       openHDCalculator({ name: r.person_name, date: r.birth_date, time: r.birth_date2, place: r.alphabet });
       calculateHumanDesign();
