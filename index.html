@@ -541,7 +541,9 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="chakra-compat-data.js?v=20261106"></script>
 <script src="chakra-compat.js?v=20261106"></script>
 <script src="human-design-engine.js?v=20261107"></script>
-<script src="new-calcs.js?v=20261210"></script>
+<script src="astro-core.js?v=20261210"></script>
+<script src="astro-calcs.js?v=20261210"></script>
+<script src="new-calcs.js?v=20261210b"></script>
 <script>
 
 /* ============================================================
@@ -625,7 +627,7 @@ const DIRECTIONS = [
 ];
 
 // Разделы, которые уже есть на платформе, но калькулятор ещё не готов
-const COMING_SOON_CALCULATORS = new Set(["vedic_astro", "bazi", "western_astro", "lunar_day"]);
+const COMING_SOON_CALCULATORS = new Set([]);
 const DIRECTION_NAMES = Object.fromEntries(DIRECTIONS.map(d => [d.key, d.title.replace(/<br>/g, " ")]));
 const SECTION_LABELS = { manuals: "Методическое пособие", videos: "Видео", tests: "Тест" };
 const CONTENT_TYPES = [
@@ -838,6 +840,9 @@ function renderCalculators() {
   let hdFlag = null;
   try { hdFlag = sessionStorage.getItem("openHumanDesign"); sessionStorage.removeItem("openHumanDesign"); } catch (e) {}
   if (hdFlag) { openHumanDesignHome(); return; }
+  let astroFlag = null;
+  try { astroFlag = sessionStorage.getItem("openAstroHome"); sessionStorage.removeItem("openAstroHome"); } catch (e) {}
+  if (astroFlag && window.AstroCalcs) { window.AstroCalcs.home(astroFlag); return; }
   contentCards.className = "cards";
   contentCards.innerHTML = renderDirectionCards("calculators", "calculator");
 }
