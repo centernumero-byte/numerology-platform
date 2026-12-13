@@ -2351,6 +2351,8 @@ function pdfSafeName(s) { return String(s || "").replace(/[\\/:*?"<>|]+/g, " ").
 function isIOSDevice() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
 // Окно «Сохранить как» (Chrome / Edge на компьютере). Вызывать сразу при нажатии.
 function requestPdfSaveHandle(name) {
+  // Сначала показываем предпросмотр PDF, место сохранения выбирается потом — кнопкой «Сохранить»
+  return null;
   if (isIOSDevice() || typeof window.showSaveFilePicker !== "function") return null;
   try {
     const p = window.showSaveFilePicker({ suggestedName: name, types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
@@ -2400,6 +2402,7 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
   let iframe = null;
   let jobDone; window._pdfJob = new Promise(function (r) { jobDone = r; });
   let handle = null;
+  const previewPages = [];
   try {
     if (handleP) {
       try { handle = await handleP; }
@@ -2514,7 +2517,9 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
         ctx.drawImage(canvas, 0, Math.round((pages[i][0] - top) * SCALE), c.width, c.height, 0, 0, c.width, c.height);
         if (i > 0) pdf.addPage();
-        pdf.addImage(c.toDataURL("image/jpeg", 0.78), "JPEG", MARGIN, MARGIN, PW, PW * ph / W);
+        const pageImg = c.toDataURL("image/jpeg", 0.78);
+        previewPages.push(pageImg);
+        pdf.addImage(pageImg, "JPEG", MARGIN, MARGIN, PW, PW * ph / W);
       }
       p = q + 1;
       await new Promise(r => setTimeout(r, 0));
@@ -2528,10 +2533,7 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
       try { const w = await handle.createWritable(); await w.write(blob); await w.close(); saved = true; }
       catch (e) { console.error("PDF save:", e); }
     }
-    if (!saved) {
-      if (ios) { offerIosSave(visibleBtn, visibleLabel); iosOffered = true; }
-      else deliverPdf();
-    }
+    if (!saved) showPdfPreview(previewPages);
   } catch (error) {
     console.error("PDF:", error);
     if (handle && typeof handle.remove === "function") { try { await handle.remove(); } catch (e) { /* пустой файл не оставляем */ } }
@@ -2553,6 +2555,40 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
 function closePdfReadyDialog() {
   const ov = document.getElementById("mobPdfOverlay");
   if (ov) ov.remove();
+  closePdfPreview();
+}
+
+// Предпросмотр готового PDF на экране: страницы файла + кнопки «Сохранить» и «Закрыть»
+function closePdfPreview() {
+  const pv = document.getElementById("pdfPreviewOverlay");
+  if (pv) pv.remove();
+  document.documentElement.style.overflow = "";
+}
+function showPdfPreview(pages) {
+  const d = window._mobPdf; if (!d) return;
+  closePdfPreview();
+  const pv = document.createElement("div");
+  pv.id = "pdfPreviewOverlay";
+  pv.style.cssText = "position:fixed;inset:0;z-index:100001;background:rgba(14,8,28,.94);display:flex;flex-direction:column;font-family:Arial,sans-serif;";
+  const b = "padding:11px 18px;border-radius:10px;font-size:16px;cursor:pointer;white-space:nowrap;";
+  pv.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(90deg,#713199,#5d2789);border-bottom:1px solid #d7aa31;flex-wrap:wrap;">
+      <div style="flex:1;min-width:160px;color:#f8e7a8;font-size:14px;word-break:break-word;">${escapeHtml(d.name)}</div>
+      <button type="button" id="pdfPreviewSave" style="${b}border:1px solid #d7aa31;background:#f6d66c;color:#21163d;font-weight:700;">💾 Сохранить</button>
+      <button type="button" style="${b}border:1px solid rgba(225,180,52,.6);background:rgba(0,0,0,.25);color:#f6d66c;" onclick="closePdfPreview()">✕ Закрыть</button>
+    </div>
+    <div id="pdfPreviewPages" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 10px 30px;text-align:center;"></div>`;
+  const box = pv.querySelector("#pdfPreviewPages");
+  pages.forEach(function (src) {
+    const img = document.createElement("img");
+    img.src = src; img.alt = "";
+    img.style.cssText = "display:block;width:100%;max-width:800px;margin:0 auto 14px;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.5);";
+    box.appendChild(img);
+  });
+  pv.querySelector("#pdfPreviewSave").onclick = function () {
+    if (isIOSDevice()) shareMobilePdf(); else saveMobilePdf();
+  };
+  document.body.appendChild(pv);
+  document.documentElement.style.overflow = "hidden";
 }
 
 async function deliverPdf() {
@@ -2586,7 +2622,7 @@ async function pickAndSavePdf() {
     closePdfReadyDialog();
     return "saved";
   } catch (e) {
-    if (e && e.name === "AbortError") { closePdfReadyDialog(); return "cancel"; }
+    if (e && e.name === "AbortError") { const ov = document.getElementById("mobPdfOverlay"); if (ov) ov.remove(); return "cancel"; }
     if (e && (e.name === "SecurityError" || e.name === "NotAllowedError")) return "needClick";
     console.error("Сохранение файла:", e);
     return "error";
