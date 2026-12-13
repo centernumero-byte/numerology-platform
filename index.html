@@ -544,6 +544,7 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="astro-core.js?v=20261210"></script>
 <script src="astro-calcs.js?v=20261210"></script>
 <script src="new-calcs.js?v=20261210b"></script>
+<script src="money-purpose-engine.js?v=20261213"></script>
 <script>
 
 /* ============================================================
@@ -623,7 +624,8 @@ const DIRECTIONS = [
   { key: "human_design",  icon: "🧬",  title: "Дизайн<br>Человека" },
   { key: "bazi",          icon: "🏮",  title: "Ба Цзы" },
   { key: "western_astro", icon: "♈",  title: "Западная<br>астрология" },
-  { key: "lunar_day",     icon: "🌖",  title: "Лунный день<br>рождения" }
+  { key: "lunar_day",     icon: "🌖",  title: "Лунный день<br>рождения" },
+  { key: "money_purpose", icon: "💰",  title: "Деньги и<br>предназначение" }
 ];
 
 // Разделы, которые уже есть на платформе, но калькулятор ещё не готов
@@ -1060,6 +1062,30 @@ async function openCalculator(type) {
         <div style="color:#c9bfa8;font-size:13px;margin:2px 0 4px;line-height:1.4;">Если время известно, расчёт покажет орган, который от рождения особенно силён, и орган, который особенно уязвим. Если не знаете — оставьте поле пустым.</div>
         <div id="usinTimeError" style="color:#ff9b9b;min-height:22px;margin-bottom:10px;"></div>` : ""}
 
+        ${type === "money_purpose" ? `
+        <label>Имя отца</label>
+        <input id="mpFather" type="text" placeholder="Например, Сергей" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+        <div style="color:#c9bfa8;font-size:13px;margin:-4px 0 12px;line-height:1.5;">
+          Для женщин: в 1-ю строку — девичья фамилия (Иванова), во 2-ю — фамилия отца (Иванов)<br>
+          Для мужчин: в обе строки своя фамилия (Иванов и Иванов)<br>
+          Если у фамилии нет мужской и женской формы — одну и ту же фамилию в обе строки (Ким и Ким)
+        </div>
+        <label>Фамилия — в женской форме (например: Иванова)</label>
+        <input id="mpSurname" type="text" placeholder="Иванова" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+        <label>Фамилия — в мужской форме (например: Иванов)</label>
+        <input id="mpRod" type="text" placeholder="Иванов" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+        <label>Год финансового прогноза</label>
+        <input id="mpYear" type="text" value="${new Date().getFullYear()}" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+        <label>Алфавит букв</label>
+        <select id="mpAlphabet" style="display:block;width:100%;padding:13px;margin:8px 0 6px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+          <option value="russian" selected style="background:#2a1b40;color:#fff;">Русский</option>
+          <option value="kazakh" style="background:#2a1b40;color:#fff;">Казахский</option>
+          <option value="english" style="background:#2a1b40;color:#fff;">Английский</option>
+        </select>
+        <div style="color:#c9bfa8;font-size:13px;margin-bottom:12px;line-height:1.4;">
+          Если в имени и фамилии есть казахские буквы (Ә, Ғ, Қ, Ң, Ө, Ұ, Ү, Һ, І) — выберите «Казахский». Если написано латиницей — «Английский»
+        </div>
+        <div id="mpError" style="color:#ff9b9b;min-height:22px;margin-bottom:10px;"></div>` : ""}
         ${type === "digital_psych" ? `
         <label>Год для расчёта личного года</label>
         <input id="dpYear" type="text" value="${new Date().getFullYear()}" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)"
@@ -1315,6 +1341,11 @@ function calculate(type) {
     if (renderUsinResult(name, birthDate, result, window._usinTime)) {
       saveCalculationHistory({ direction: "usin", title: "У-Син - " + name + " - " + birthDate + (window._usinTime ? " " + window._usinTime : ""), personName: name, birthDate });
     }
+    return;
+  }
+  if (type === "money_purpose" && window.MoneyPurposeEngine) {
+    const mp = renderMoneyPurposeResult(name, birthDate, result);
+    if (mp) saveCalculationHistory({ direction: "money_purpose", title: "Деньги и предназначение - " + name + " - " + birthDate, personName: name, birthDate, firstName: mp.fatherName, lastName: mp.surname, patronymic: mp.rodSurname, alphabet: mp.alphabet });
     return;
   }
   if (type === "digital_psych" && window.DigitalPsychEngine) {
@@ -3828,6 +3859,40 @@ function renderPrognostikaResult(name, birthDate, targetYear, container) {
 /* ============================================================
    КАРМИЧЕСКАЯ НУМЕРОЛОГИЯ
    ============================================================ */
+function renderMoneyPurposeResult(name, birthDate, container) {
+  const [day, month, year] = birthDate.split(".").map(Number);
+  const v = (id) => (document.getElementById(id)?.value || "").trim();
+  const err = document.getElementById("mpError");
+  if (err) err.textContent = "";
+  const inp = { day, month, year, name, fatherName: v("mpFather"), surname: v("mpSurname"), rodSurname: v("mpRod"), alphabet: v("mpAlphabet") || "russian", forYear: Number(v("mpYear")) };
+  if (!inp.fatherName || !inp.surname || !inp.rodSurname) {
+    if (err) err.textContent = "Заполните имя отца и обе строки фамилии";
+    container.innerHTML = "";
+    return null;
+  }
+  if (!/^\d{4}$/.test(v("mpYear")) || inp.forYear < 1900 || inp.forYear > 2100) {
+    if (err) err.textContent = "Введите год — 4 цифры, например " + new Date().getFullYear();
+    container.innerHTML = "";
+    return null;
+  }
+  if (inp.alphabet === "russian" && /[әғқңөұүһіӘҒҚҢӨҰҮҺІ]/.test(name + inp.fatherName + inp.surname + inp.rodSurname)) {
+    inp.alphabet = "kazakh";
+    const sel = document.getElementById("mpAlphabet");
+    if (sel) sel.value = "kazakh";
+  }
+  let res;
+  try {
+    res = window.MoneyPurposeEngine.getFullResult(inp);
+  } catch (error) {
+    console.error("Ошибка расчёта:", error);
+    container.innerHTML = `<div style="color:#ff9d9d;padding:16px;">Не удалось выполнить расчёт: ${escapeHtml(error.message || String(error))}</div>`;
+    return null;
+  }
+  renderEditableResult(res.blocks, container, "Деньги и предназначение - " + name, birthDate, "money_purpose");
+  container.insertAdjacentHTML("afterbegin", window.MoneyPurposeEngine.forecastHtml(inp));
+  return inp;
+}
+
 function renderDigitalPsychResult(name, birthDate, container) {
   const [day, month, year] = birthDate.split(".").map(Number);
   const yEl = document.getElementById("dpYear");
@@ -4866,7 +4931,7 @@ async function saveLibraryLink(id) {
    МОИ РАСЧЁТЫ
    ============================================================ */
 
-const DIRECTION_ORDER = ["adult", "child", "compatibility", "vedic", "pythagoras", "moonsun", "lovecards", "prognostika", "codes", "karmic", "biorhythms", "usin", "chakra", "chakra_compat", "pyth_compat", "digital_psych", "vedic_astro", "ki_star", "loshu", "personal_cycles", "human_design", "bazi", "western_astro", "lunar_day"];
+const DIRECTION_ORDER = ["adult", "child", "compatibility", "vedic", "pythagoras", "moonsun", "lovecards", "prognostika", "codes", "karmic", "biorhythms", "usin", "chakra", "chakra_compat", "pyth_compat", "digital_psych", "vedic_astro", "ki_star", "loshu", "personal_cycles", "human_design", "bazi", "western_astro", "lunar_day", "money_purpose"];
 
 function paginatedTableHtml(containerId, headerHtml, rowsHtmlArray, pageSize) {
   pageSize = pageSize || 15;
@@ -5322,6 +5387,7 @@ async function reopenCalculation(r) {
       set("name", r.person_name);
       set("birthDate", r.birth_date);
       if (r.direction === "digital_psych" && r.alphabet) set("nameAlphabet", r.alphabet);
+      if (r.direction === "money_purpose") { set("mpFather", r.first_name); set("mpSurname", r.last_name); set("mpRod", r.patronymic); set("mpAlphabet", r.alphabet || "russian"); }
       if ((r.direction === "adult" && (r.alphabet === "f" || r.alphabet === "m")) || (r.direction === "child" && (r.alphabet === "g" || r.alphabet === "b"))) set("calcGender", r.alphabet);
       calculate(r.direction);
     }
