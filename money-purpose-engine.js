@@ -366,8 +366,9 @@ function getFullResult(inp) {
     one("Эгрегор рода", r.rod, EGR[r.rod], r.rod + " аркан");
     one("Кармический род (если этот пункт вам близок, ваш род может быть кармическим)", r.rod, KARMA[r.rod], r.rod + " аркан");
   }
-  if (r.women) one("Задачи по женской линии (для женщин)", r.women, WOMEN[r.women], r.women + " аркан");
-  if (r.rod) one("Задачи мужчин рода (для мужчин)", r.rod, MEN[r.rod], r.rod + " аркан");
+  const g = inp.gender;
+  if (r.women && g !== "m") one(g === "f" ? "Задачи по женской линии" : "Задачи по женской линии (для женщин)", r.women, WOMEN[r.women], r.women + " аркан");
+  if (r.rod && g !== "f") one(g === "m" ? "Задачи мужчин рода" : "Задачи мужчин рода (для мужчин)", r.rod, MEN[r.rod], r.rod + " аркан");
 
   return { numbers: r, blocks: B };
 }

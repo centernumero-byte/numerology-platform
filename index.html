@@ -544,7 +544,7 @@ body, body * { font-variant-numeric: lining-nums; }
 <script src="astro-core.js?v=20261210"></script>
 <script src="astro-calcs.js?v=20261210"></script>
 <script src="new-calcs.js?v=20261210b"></script>
-<script src="money-purpose-engine.js?v=20261213b"></script>
+<script src="money-purpose-engine.js?v=20261213c"></script>
 <script>
 
 /* ============================================================
@@ -1063,6 +1063,11 @@ async function openCalculator(type) {
         <div id="usinTimeError" style="color:#ff9b9b;min-height:22px;margin-bottom:10px;"></div>` : ""}
 
         ${type === "money_purpose" ? `
+        <label>Пол</label>
+        <select id="mpGender" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
+          <option value="f" selected style="background:#2a1b40;color:#fff;">Женский</option>
+          <option value="m" style="background:#2a1b40;color:#fff;">Мужской</option>
+        </select>
         <label>Имя отца</label>
         <input id="mpFather" type="text" placeholder="Например, Сергей" style="display:block;width:100%;padding:13px;margin:8px 0 16px;box-sizing:border-box;border:1px solid rgba(225,180,52,.5);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:16px;">
         <div style="color:#c9bfa8;font-size:13px;margin:-4px 0 12px;line-height:1.5;">
@@ -1345,7 +1350,7 @@ function calculate(type) {
   }
   if (type === "money_purpose" && window.MoneyPurposeEngine) {
     const mp = renderMoneyPurposeResult(name, birthDate, result);
-    if (mp) saveCalculationHistory({ direction: "money_purpose", title: "Деньги и предназначение - " + name + " - " + birthDate, personName: name, birthDate, firstName: mp.fatherName, lastName: mp.surname, patronymic: mp.rodSurname, alphabet: mp.alphabet });
+    if (mp) saveCalculationHistory({ direction: "money_purpose", title: "Деньги и предназначение - " + name + " - " + birthDate, personName: name, birthDate, firstName: mp.fatherName, lastName: mp.surname, patronymic: mp.rodSurname, alphabet: mp.alphabet + ":" + mp.gender });
     return;
   }
   if (type === "digital_psych" && window.DigitalPsychEngine) {
@@ -3864,7 +3869,7 @@ function renderMoneyPurposeResult(name, birthDate, container) {
   const v = (id) => (document.getElementById(id)?.value || "").trim();
   const err = document.getElementById("mpError");
   if (err) err.textContent = "";
-  const inp = { day, month, year, name, fatherName: v("mpFather"), surname: v("mpSurname"), rodSurname: v("mpRod"), alphabet: v("mpAlphabet") || "russian", forYear: Number(v("mpYear")) };
+  const inp = { day, month, year, name, fatherName: v("mpFather"), surname: v("mpSurname"), rodSurname: v("mpRod"), alphabet: v("mpAlphabet") || "russian", gender: v("mpGender") === "m" ? "m" : "f", forYear: Number(v("mpYear")) };
   if (!inp.fatherName || !inp.surname || !inp.rodSurname) {
     if (err) err.textContent = "Заполните имя отца и обе строки фамилии";
     container.innerHTML = "";
@@ -5387,7 +5392,7 @@ async function reopenCalculation(r) {
       set("name", r.person_name);
       set("birthDate", r.birth_date);
       if (r.direction === "digital_psych" && r.alphabet) set("nameAlphabet", r.alphabet);
-      if (r.direction === "money_purpose") { set("mpFather", r.first_name); set("mpSurname", r.last_name); set("mpRod", r.patronymic); set("mpAlphabet", r.alphabet || "russian"); }
+      if (r.direction === "money_purpose") { set("mpFather", r.first_name); set("mpSurname", r.last_name); set("mpRod", r.patronymic); const mpa = String(r.alphabet || "russian").split(":"); set("mpAlphabet", mpa[0] || "russian"); set("mpGender", mpa[1] === "m" ? "m" : "f"); }
       if ((r.direction === "adult" && (r.alphabet === "f" || r.alphabet === "m")) || (r.direction === "child" && (r.alphabet === "g" || r.alphabet === "b"))) set("calcGender", r.alphabet);
       calculate(r.direction);
     }
