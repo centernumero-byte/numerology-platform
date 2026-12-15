@@ -2434,6 +2434,7 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
     const forced = [];
     const win = iframe.contentWindow;
     const headings = [];
+    const KEEP_H = Math.floor(W * (297 - 20) / (210 - 20) * 0.4);
     (function walk(el) {
       const tag = el.tagName ? el.tagName.toLowerCase() : "";
       const cs = win.getComputedStyle(el);
@@ -2446,9 +2447,11 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
       const kids = Array.from(el.children).filter(c => BLOCK[win.getComputedStyle(c).display]);
       if (!kids.length) {
         if (r.height > 0 && el !== doc.body) {
-          // режем только между строками текста, а не по целому блоку — так не остаётся пустых полстраницы
+          // короткий абзац (до ~40% страницы) не разрываем — переносим целиком на следующую страницу;
+          // длинный режем только между строками текста
           let added = false;
-          try {
+          if (r.height <= KEEP_H) { intervals.push([r.top, r.bottom]); added = true; }
+          if (!added) try {
             const rng = doc.createRange(); rng.selectNodeContents(el);
             Array.from(rng.getClientRects()).forEach(function (lr) { if (lr.height > 0) { intervals.push([lr.top, lr.bottom]); added = true; } });
           } catch (e) { /* ignore */ }
@@ -2518,7 +2521,13 @@ async function makeMobilePdf(fullHtml, title, filename, htmlBody) {
         ctx.drawImage(canvas, 0, Math.round((pages[i][0] - top) * SCALE), c.width, c.height, 0, 0, c.width, c.height);
         if (i > 0) pdf.addPage();
         const pageImg = c.toDataURL("image/jpeg", 0.78);
-        previewPages.push(pageImg);
+        // для предпросмотра — лист А4 с белыми полями, как в готовом файле
+        const pv = document.createElement("canvas");
+        pv.width = Math.round(c.width * 210 / PW); pv.height = Math.round(pv.width * 297 / 210);
+        const pctx = pv.getContext("2d");
+        pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, pv.width, pv.height);
+        pctx.drawImage(c, Math.round(pv.width * MARGIN / 210), Math.round(pv.width * MARGIN / 210));
+        previewPages.push(pv.toDataURL("image/jpeg", 0.78));
         pdf.addImage(pageImg, "JPEG", MARGIN, MARGIN, PW, PW * ph / W);
       }
       p = q + 1;
