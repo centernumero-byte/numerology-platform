@@ -15,7 +15,7 @@ function parseDate(s) {
   return { d: d, m: mo, y: y, str: m[1] + "." + m[2] + "." + m[3] };
 }
 function G() { return window; }
-function page(inner) { G().hdPage(inner, true); }
+function page(inner) { G().hdPage(inner, false); }
 function inp() { return G().HD_INPUT; }
 function btn() { return G().HD_BTN; }
 function btn2() { return G().HD_BTN2; }
